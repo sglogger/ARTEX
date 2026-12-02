@@ -4,9 +4,18 @@ Notable changes to this project are recorded in this file. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+### Security
+
+- Command interception rules now also match the decoded string values of a tool input, at any depth, not just the raw input JSON. JSON escapes newlines, tabs and quotes (and Go's encoder also escapes `&`, `<`, `>`), so a `deny` rule like `\brm\b` never fired on an input such as `cd /tmp\nrm -rf /var/www` — the raw bytes read `\nrm`, with no word boundary — and dangerous commands slipped past the policy. Ported from [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) (issue #152).
+- Updated the frontend `minimatch` dependency 11.0.4 → 11.0.10, closing two advisories: quadratic compile time for long wildcard patterns (GHSA, high) and unbounded growth of the global pattern cache enabling memory exhaustion (medium).
+
 ### Fixed
 
 - A slow database during the final completion check was reported as "completion snapshot changed, replanning required" instead of a timeout: the snapshot step ran on the model's review time budget. It now has its own 30 s limit.
+- Task archiving no longer aborts the whole package when the workspace contains a Unix domain socket, named pipe, device file or other non-regular file (for example a live socket left by a tool): such entries are skipped and logged instead of failing `tar.FileInfoHeader`. Ported from [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) (issue #199).
+- Upgraded `go-mitmproxy` 1.9.2 → 1.9.5, fixing a nil-pointer panic when an upstream SOCKS5 handshake fails; the proxy now returns 502 and triggers the failure callback instead. Ported from [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX).
 
 ## [0.7.1] - 2026-11-04
 

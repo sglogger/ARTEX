@@ -519,6 +519,23 @@ func stageTaskArchivePackageDelete(archivePath string, archiveID int64) (string,
 	return staged, false, nil
 }
 
+// unsupportedArchiveEntryKind names the kind of a non-regular, non-directory
+// entry for the skip log, so operators can tell why a path was left out.
+func unsupportedArchiveEntryKind(mode fs.FileMode) string {
+	switch {
+	case mode&fs.ModeSymlink != 0:
+		return "symlink"
+	case mode&fs.ModeSocket != 0:
+		return "Unix socket"
+	case mode&fs.ModeNamedPipe != 0:
+		return "named pipe"
+	case mode&fs.ModeDevice != 0:
+		return "device file"
+	default:
+		return "special file"
+	}
+}
+
 func writeTaskArchivePackage(path, payloadDir string, snapshot *pgdb.TaskArchiveSnapshot) (originalSize, compressedSize int64, checksum string, err error) {
 	if snapshot == nil {
 		return 0, 0, "", errors.New("nil task archive snapshot")
@@ -577,11 +594,12 @@ func writeTaskArchivePackage(path, payloadDir string, snapshot *pgdb.TaskArchive
 		if err != nil {
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
+		if !entry.IsDir() && !info.Mode().IsRegular() {
 			// The archive format only supports regular files and directories end to end (the unpacker errors on other types),
-			// so symlinks can't be restored. Skip instead of failing the whole package: don't read the link target (lstat, never leaves the tree),
-			// and don't write a symlink entry; when the link points inside the tree the target file itself is still archived separately.
-			log.Printf("[task-archive] skipped symlink (not supported by archives, other files unaffected): %s", current)
+			// so symlinks, Unix domain sockets, named pipes and devices can't be restored. Skip any such entry instead of
+			// failing the whole package at tar.FileInfoHeader: don't follow or write it (lstat only, never leaves the tree);
+			// when a skipped symlink points inside the tree the target file itself is still archived separately.
+			log.Printf("[task-archive] skipped %s (not supported by archives, other files unaffected): %s", unsupportedArchiveEntryKind(info.Mode()), filepath.ToSlash(relative))
 			return nil
 		}
 		header, err := tar.FileInfoHeader(info, "")

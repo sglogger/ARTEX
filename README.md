@@ -40,7 +40,7 @@ Issues for this fork are welcome. Some updates may turn out to be regressions; p
 
 - [jiwoochris/artex-global](https://github.com/jiwoochris/artex-global): resolving drifted tool names to the canonical tool; first-run setup token, session invalidation on password change, login throttling and CORS allowlist; report retry, live transcript while SSE is down and the medium-width task list layout; the defense and detection pack under [`detections/`](detections/).
 - [neouks/series](https://github.com/neouks/series): a paused task no longer spends its timeout.
-- [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX): the model approval judge fails closed; the LLM rate limit counts every HTTP attempt, including retries; Go 1.26.10.
+- [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX): the model approval judge fails closed; the LLM rate limit counts every HTTP attempt, including retries; Go 1.26.10; command interception also matches the decoded string values of a tool input (not only the raw JSON), so dangerous commands can't hide behind JSON-escaped newlines, tabs or quotes; task archiving skips Unix sockets and other non-regular files instead of failing the whole package; `go-mitmproxy` 1.9.5 fixes a nil-pointer panic on a failed upstream SOCKS5 handshake.
 
 ## Screenshots
 
@@ -287,7 +287,7 @@ ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 
 ## Upgrading
 
-The running version is shown as a pill in the top bar; click it to read the changelog of exactly that build (embedded from [`CHANGELOG.md`](CHANGELOG.md)). Local builds show the release they are based on, e.g. `v0.7.1 · local`.
+The running version is shown as a pill in the top bar; click it to read the changelog of exactly that build (embedded from [`CHANGELOG.md`](CHANGELOG.md)). Local builds show the release they are based on, e.g. `v0.8.0 · local`.
 
 > **Upgrading from 0.4.x to 0.5.x:** the port now binds to `127.0.0.1` by default. Set `ARTEX_BIND=0.0.0.0` in `.env` (Docker) or pass `-addr :8787` if ARTEX must stay reachable from other machines. Everyone has to log in once more after the upgrade. See the upgrade notes in the [CHANGELOG](CHANGELOG.md).
 

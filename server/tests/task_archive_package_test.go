@@ -6,6 +6,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -126,6 +127,43 @@ func TestTaskArchivePackageSkipsSymlink(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(extracted, "link.txt")); !os.IsNotExist(err) {
 		t.Fatalf("symlink should have been skipped, but link.txt exists: %v", err)
+	}
+}
+
+func TestTaskArchivePackageSkipsUnixSocket(t *testing.T) {
+	dataDir := t.TempDir()
+	payload := filepath.Join(dataDir, "payload")
+	if err := os.MkdirAll(payload, archiveDirMode); err != nil {
+		t.Fatal(err)
+	}
+	regular := filepath.Join(payload, "keep.txt")
+	if err := os.WriteFile(regular, []byte("keep me"), archiveFileMode); err != nil {
+		t.Fatal(err)
+	}
+	// A live Unix domain socket in the working directory used to abort the whole
+	// archive at tar.FileInfoHeader; it must be skipped like any other special file.
+	sockPath := filepath.Join(payload, "agent.sock")
+	ln, err := net.Listen("unix", sockPath)
+	if err != nil {
+		t.Skipf("unix sockets unsupported on this platform: %v", err)
+	}
+	defer ln.Close()
+
+	archivePath := filepath.Join(dataDir, "archive.tar.zst")
+	snapshot := &pgdb.TaskArchiveSnapshot{FormatVersion: pgdb.TaskArchiveFormatVersion, TaskID: 42}
+	_, _, checksum, err := writeTaskArchivePackage(archivePath, payload, snapshot)
+	if err != nil {
+		t.Fatalf("archive should skip unix socket, not fail: %v", err)
+	}
+	extracted := filepath.Join(dataDir, "restore")
+	if err := extractTaskArchivePackage(archivePath, checksum, extracted); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(extracted, "keep.txt")); err != nil || string(got) != "keep me" {
+		t.Fatalf("regular file not archived: got=%q err=%v", got, err)
+	}
+	if _, err := os.Lstat(filepath.Join(extracted, "agent.sock")); !os.IsNotExist(err) {
+		t.Fatalf("unix socket should have been skipped, but agent.sock exists: %v", err)
 	}
 }
 
