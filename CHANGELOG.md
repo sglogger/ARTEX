@@ -19,7 +19,7 @@ Notable changes to this project are recorded in this file. The format follows [K
 - Updated the direct Go dependency `klauspost/compress` v1.18.7 → v1.20.2, closing a decompression advisory (GHSA-fpmh-frq8-7rj8 / CVE-2026-116591, high).
 - Pinned the transitive npm dependency `cross-spawn` to ^7.1.1 through an `overrides` entry in `web/package.json`, closing a Windows command-injection advisory reported under three GHSA ids (GHSA-ghv9-86vm-4v8m critical, GHSA-w3gc-668g-rf8f and GHSA-m6qr-m48x-3xhh high). 7.1.1 fixes all three ranges in one bump; the lockfile now resolves 7.1.2.
 - Pinned the transitive npm dependency `ws` to ^8.23.0 through an `overrides` entry in `skills/api-recon/scripts/package.json` (pulled in by `puppeteer-core`), closing GHSA-37g9-w4hg-h9qr / CVE-2026-140009 (high); the lockfile now resolves 8.23.4.
-- Locked the transitive npm dependency `semver` in `web/` at 6.3.2 (via Babel) and 7.8.6 (via `conf`), closing the range-parsing ReDoS advisory GHSA-rfgr-cjwv-66j6 / CVE-2026-137201 (medium) on both lines.
+- Locked the transitive npm dependency `semver` in `web/` at 6.3.2 (via Babel) and 7.8.6 (via `conf`), closing the range-parsing ReDoS advisory GHSA-rfgr-cjwv-66j6 / CVE-2026-137201 (medium) on both lines. The regenerated `web/package-lock.json` also records the direct `minimatch` dependency and the bundled WebAssembly fallback packages of `@tailwindcss/oxide`, so `npm ci` matches `package.json` again.
 
 ## [0.8.0] - 2026-12-02
 
