@@ -324,6 +324,25 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 var builtinSkillVisibility = map[string][]string{
 	"api-recon":     {"auto", "pentest", "worker"},
 	"pentest-tools": {"auto", "pentest", "worker"},
+	// Methodology skills per vulnerability class and infrastructure area. Their
+	// descriptions are kept short (~200 chars) because the skill listing is
+	// re-sent every turn and capped (norma: maxSkillListingChars).
+	"sqli-testing":               {"auto", "pentest", "worker"},
+	"xss-testing":                {"auto", "pentest", "worker"},
+	"command-injection-testing":  {"auto", "pentest", "worker"},
+	"injection-other-testing":    {"auto", "pentest", "worker"},
+	"ssrf-testing":               {"auto", "pentest", "worker"},
+	"xxe-testing":                {"auto", "pentest", "worker"},
+	"deserialization-testing":    {"auto", "pentest", "worker"},
+	"file-upload-testing":        {"auto", "pentest", "worker"},
+	"access-control-testing":     {"auto", "pentest", "worker"},
+	"csrf-testing":               {"auto", "pentest", "worker"},
+	"business-logic-testing":     {"auto", "pentest", "worker"},
+	"api-security-testing":       {"auto", "pentest", "worker"},
+	"network-service-testing":    {"auto", "pentest", "worker"},
+	"active-directory-testing":   {"auto", "pentest", "worker"},
+	"cloud-security-testing":     {"auto", "pentest", "worker"},
+	"container-security-testing": {"auto", "pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

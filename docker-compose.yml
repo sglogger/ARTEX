@@ -49,5 +49,17 @@ services:
       - ./skills:/app/skills
     restart: unless-stopped
 
+  # Optional: solves Cloudflare / DDoS-Guard browser challenges for the cf_clearance tool.
+  # Start with: docker compose --profile flaresolverr up -d
+  # Then set the FlareSolverr URL to http://flaresolverr:8191 under System → Settings → Recon sources.
+  # FlareSolverr has no authentication and fetches any URL it is given, so its port is deliberately
+  # NOT published: only containers on this compose network (artex) can reach it.
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:${FLARESOLVERR_TAG:-latest}
+    profiles: ["flaresolverr"]
+    environment:
+      LOG_LEVEL: ${FLARESOLVERR_LOG_LEVEL:-info}
+    restart: unless-stopped
+
 volumes:
   pgdata:

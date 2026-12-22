@@ -80,6 +80,11 @@ import type {
   ProfessionalReportRequest,
   Project,
   ProjectInput,
+  KnowledgeDoc,
+  KnowledgeDocInput,
+  KnowledgeEmbedding,
+  KnowledgeSearchResult,
+  ReconSettings,
   Settings,
   VulnIntelSettings,
   Severity,
@@ -944,6 +949,24 @@ export const api = {
   clearVulnIntelCache: () => del<VulnIntelSettings>(`/settings/vuln-intel/cache`),
   testVulnIntel: (source: string, key?: string) =>
     post<{ ok: boolean; detail?: string; error?: string; elapsed_ms?: number }>(`/settings/vuln-intel/test`, { source, key }),
+  recon: () => get<ReconSettings>(`/settings/recon`),
+  setRecon: (patch: { enabled?: Record<string, boolean>; keys?: Record<string, string | null> }) =>
+    put<ReconSettings>(`/settings/recon`, patch),
+  clearReconCache: () => del<ReconSettings>(`/settings/recon/cache`),
+  testRecon: (source: string, key?: string) =>
+    post<{ ok: boolean; detail?: string; error?: string; elapsed_ms?: number }>(`/settings/recon/test`, { source, key }),
+  knowledge: () => get<{ docs: KnowledgeDoc[]; embedding: KnowledgeEmbedding }>(`/knowledge`),
+  knowledgeDoc: (id: number) => get<KnowledgeDoc>(`/knowledge/docs/${id}`),
+  createKnowledgeDoc: (doc: KnowledgeDocInput) => post<KnowledgeDoc>(`/knowledge/docs`, doc),
+  updateKnowledgeDoc: (id: number, doc: KnowledgeDocInput) => put<KnowledgeDoc>(`/knowledge/docs/${id}`, doc),
+  deleteKnowledgeDoc: (id: number) => del<{ ok: boolean }>(`/knowledge/docs/${id}`),
+  searchKnowledge: (query: string, tags?: string[], limit?: number) =>
+    post<KnowledgeSearchResult>(`/knowledge/search`, { query, tags, limit }),
+  reembedKnowledge: () => post<KnowledgeEmbedding>(`/knowledge/reembed`, {}),
+  setKnowledgeEmbedding: (patch: { base_url?: string; model?: string; key?: string | null }) =>
+    put<KnowledgeEmbedding>(`/settings/knowledge`, patch),
+  testKnowledgeEmbedding: (cfg: { base_url?: string; model?: string; key?: string }) =>
+    post<{ ok: boolean; detail?: string; error?: string; elapsed_ms?: number }>(`/settings/knowledge/test`, cfg),
 
   // ---- Finding IM notifications ----
   // Channels are multi-instance resources (one type can have several bots, each with its own filters), so they are a separate group
@@ -1134,6 +1157,9 @@ export const api = {
     max_tokens?: number; // output cap per reply; 0 = not sent, the server default applies
     max_tokens_field?: string; // "" = max_tokens (default) | "max_completion_tokens" (openai format only)
     session_header_key?: string; // non-empty = every request sends this HTTP header with the current session id as value; "" = not sent
+    temperature?: number | null; // null = not sent; 0..2 (anthropic 0..1)
+    top_p?: number | null; // null = not sent; 0..1
+    top_k?: number | null; // null = not sent; >= 1 (anthropic / OpenAI-compatible local gateways; ignored for openai-responses)
     retry?: LLMRetryOverride; // retry overrides for this profile; leave a field 0 = follow the global retry policy
   }) => post<{ id: number }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),

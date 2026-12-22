@@ -45,6 +45,8 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools = append(tools, s.findingRetestTools()...)
 	tools = append(tools, s.platformTools()...)  // platform tools (create/edit skills/tools/MCP, used by Auto)
 	tools = append(tools, s.vulnIntelTools()...) // vulnerability intelligence + ask_researcher
+	tools = append(tools, s.reconTools()...)     // passive recon (crt.sh, Shodan, Censys) + FlareSolverr fetch
+	tools = append(tools, s.knowledgeTools()...) // knowledge base search
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] load failed: %v", err)
@@ -556,6 +558,8 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedCompletionTools()
 	s.seedResearcherAgent() // preset research agent with web search (one-off)
 	s.seedVulnIntelTools()  // vuln_lookup / cve_lookup / kev_search / ask_researcher + default bindings
+	s.seedReconTools()      // recon_subdomains / recon_host / flaresolverr_fetch + default bindings
+	s.seedKnowledgeTools()  // knowledge_search / knowledge_read + default bindings
 	// Note: pentest default tool bindings need no migration: BuiltinToolSeeds seeds
 	// list_assets/insert_assets/report_finding/list_findings/list_companies together with
 	// pentest on a fresh init (the project has no old databases yet, so no migration).

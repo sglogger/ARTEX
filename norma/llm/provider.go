@@ -115,6 +115,20 @@ type Config struct {
 	// themselves ("max_tokens" / "max_output_tokens").
 	MaxTokensField string
 
+	// Temperature, TopP and TopK are default sampling parameters applied to every
+	// request built from this provider. Each is a pointer so nil means "omit the
+	// field" (the provider/server default), which keeps an untouched config
+	// byte-for-byte identical to before. A non-nil per-request value
+	// (CompletionRequest.Temperature) overrides Temperature; TopP/TopK have no
+	// per-request channel and are taken from here. Temperature and TopP are sent
+	// for every format. TopK is sent only when set: Anthropic accepts it natively
+	// and OpenAI-compatible local gateways (Ollama, vLLM, LiteLLM) usually do too,
+	// but the real OpenAI Chat/Responses APIs reject an unknown top_k — leave it
+	// nil for those. The Responses format never sends TopK.
+	Temperature *float64
+	TopP        *float64
+	TopK        *int
+
 	limiter *rateLimiter // built from RateLimit by NewProvider; shared via the provider
 }
 

@@ -24,6 +24,8 @@ type anthropicReq struct {
 	Tools         []anthropicTool        `json:"tools,omitempty"`
 	MaxTokens     int                    `json:"max_tokens"`
 	Temperature   *float64               `json:"temperature,omitempty"`
+	TopP          *float64               `json:"top_p,omitempty"`
+	TopK          *int                   `json:"top_k,omitempty"`
 	StopSequences []string               `json:"stop_sequences,omitempty"`
 	Thinking      *anthropicThinking     `json:"thinking,omitempty"`
 	OutputConfig  *anthropicOutputConfig `json:"output_config,omitempty"`
@@ -84,11 +86,17 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 	if err := validateAnthropicHistory(msgs, thinkingType); err != nil {
 		return nil, err
 	}
+	temp := req.Temperature
+	if temp == nil {
+		temp = p.cfg.Temperature
+	}
 	body := anthropicReq{
 		Model:         p.cfg.Model,
 		Messages:      msgs,
 		MaxTokens:     maxTok,
-		Temperature:   req.Temperature,
+		Temperature:   temp,
+		TopP:          p.cfg.TopP,
+		TopK:          p.cfg.TopK,
 		StopSequences: req.Stop,
 		Stream:        stream,
 		System:        buildAnthropicSystem(req),

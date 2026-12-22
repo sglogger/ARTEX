@@ -53,6 +53,8 @@ type oaReq struct {
 	MaxTokens           int      `json:"max_tokens,omitempty"`
 	MaxCompletionTokens int      `json:"max_completion_tokens,omitempty"`
 	Temperature         *float64 `json:"temperature,omitempty"`
+	TopP                *float64 `json:"top_p,omitempty"`
+	TopK                *int     `json:"top_k,omitempty"`
 	Stop            []string      `json:"stop,omitempty"`
 	Thinking        *oaThinking   `json:"thinking,omitempty"`
 	ReasoningEffort string        `json:"reasoning_effort,omitempty"`
@@ -231,10 +233,16 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 	msgs := toOpenAIMessages(joinSystem(req.System), req.Messages)
 	msgs = sanitizeOpenAIMessages(msgs, thinking)
 
+	temp := req.Temperature
+	if temp == nil {
+		temp = p.cfg.Temperature
+	}
 	body := oaReq{
 		Model:       p.cfg.Model,
 		Messages:    msgs,
-		Temperature: req.Temperature,
+		Temperature: temp,
+		TopP:        p.cfg.TopP,
+		TopK:        p.cfg.TopK,
 		Stop:        req.Stop,
 		Stream:      stream,
 	}

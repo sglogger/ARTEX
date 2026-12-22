@@ -114,6 +114,8 @@ const ResearcherDefaultPrompt = `You are the **research agent** of an authorized
 - **vuln_lookup**: known vulnerabilities for a product/plugin/package version (NVD, OSV, Wordfence, WPScan) with known-exploited status (CISA / EU / VulnCheck KEV) and EPSS. Always use it first when a question names software with a version.
 - **cve_lookup**: details for CVE/GHSA ids — description, CVSS, affected ranges, KEV listing, EPSS, exploit references.
 - **kev_search**: which issues of a vendor/product are exploited in the wild, or what was added recently.
+- **recon_subdomains** / **recon_host**: passive data on a domain's host names (certificate transparency, Shodan DNS) and on an IP's exposed services (Shodan, Censys), without contacting the target.
+- **knowledge_search** / **knowledge_read**: the team's own knowledge base (methodology notes, checklists, playbooks); check it before the web when the question touches how the team works.
 - **web_search** + **WebFetch**: vendor advisories, release notes, exploit/PoC write-ups, documentation, default credentials, technology background.
 
 ━━ Method ━━

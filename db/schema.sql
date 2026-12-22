@@ -454,6 +454,19 @@ ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_retry_check CHECK (
     retry_connect_attempts >= -1 AND retry_empty_attempts >= -1 AND retry_stream_attempts >= -1
     AND retry_connect_interval_ms >= 0 AND retry_empty_interval_ms >= 0 AND retry_stream_interval_ms >= 0);
 
+-- Per-profile sampling parameters; backfill for old databases. All nullable with no default: NULL = the field is not sent and the
+-- endpoint's own default applies, so old profiles behave exactly as before. temperature 0..2 (OpenAI's range; Anthropic caps at 1),
+-- top_p 0..1, top_k >= 1 (sent only when set; meant for Anthropic and OpenAI-compatible local gateways).
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS temperature DOUBLE PRECISION;
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS top_p       DOUBLE PRECISION;
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS top_k       INTEGER;
+-- Same as format: drop then create, so every startup stays idempotent. NULL passes every check.
+ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_sampling_check;
+ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_sampling_check CHECK (
+    (temperature IS NULL OR (temperature >= 0 AND temperature <= 2))
+    AND (top_p IS NULL OR (top_p >= 0 AND top_p <= 1))
+    AND (top_k IS NULL OR top_k >= 1));
+
 -- The thinking switch field thinking_type is split once from the old single reasoning_effort semantics.
 -- schema.sql runs on every startup, so the migration must run only once: backfill only when the column does not exist yet,
 -- otherwise every startup would overwrite combinations the user later set by hand. Old reasoning_effort semantics:
@@ -1642,3 +1655,35 @@ ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS project_id BIGINT REFERENCE
 UPDATE task_categories SET project_id=(SELECT id FROM projects WHERE is_default) WHERE project_id IS NULL;
 ALTER TABLE task_categories DROP CONSTRAINT IF EXISTS task_categories_nkey_key;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_task_categories_project_nkey ON task_categories(project_id, nkey);
+
+-- Knowledge base: user-supplied documents (methodology notes, checklists, playbooks)
+-- split into chunks for the knowledge_search agent tool. Keyword search uses the
+-- generated tsvector; optional semantic search stores one float32 vector per chunk
+-- (little-endian bytes) for the configured embedding model, ranked in the server,
+-- so no database extension is needed.
+CREATE TABLE IF NOT EXISTS knowledge_docs (
+    id         BIGSERIAL PRIMARY KEY,
+    title      TEXT NOT NULL,
+    source     TEXT NOT NULL DEFAULT '',
+    tags       JSONB NOT NULL DEFAULT '[]',
+    content    TEXT NOT NULL DEFAULT '',
+    enabled    BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+DROP TRIGGER IF EXISTS trg_knowledge_docs_upd ON knowledge_docs;
+CREATE TRIGGER trg_knowledge_docs_upd BEFORE UPDATE ON knowledge_docs
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TABLE IF NOT EXISTS knowledge_chunks (
+    id          BIGSERIAL PRIMARY KEY,
+    doc_id      BIGINT NOT NULL REFERENCES knowledge_docs(id) ON DELETE CASCADE,
+    seq         INTEGER NOT NULL,
+    heading     TEXT NOT NULL DEFAULT '',
+    content     TEXT NOT NULL,
+    tsv         tsvector GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, heading || ' ' || content)) STORED,
+    embedding   BYTEA,
+    embed_model TEXT NOT NULL DEFAULT '',
+    UNIQUE (doc_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_tsv ON knowledge_chunks USING GIN(tsv);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_unembedded ON knowledge_chunks(id) WHERE embedding IS NULL;

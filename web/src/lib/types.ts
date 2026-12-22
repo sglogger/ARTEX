@@ -1027,6 +1027,92 @@ export interface VulnIntelSettings {
   cache?: VulnIntelCache;
 }
 
+/** One recon source as returned by GET /api/settings/recon. API keys are never returned, only key_set. */
+export interface ReconSource {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  /** Credential kind: none | optional | required (API key) | url (self-hosted service URL). */
+  key: "none" | "optional" | "required" | "url";
+  key_label: string;
+  key_hint: string;
+  enabled: boolean;
+  key_set: boolean;
+  /** The configured service URL (only for key = url). */
+  value?: string;
+}
+
+/** On-disk cache of recon lookup answers. */
+export interface ReconCache {
+  files: number;
+  bytes: number;
+  oldest?: string;
+  newest?: string;
+  lookup_entries: number;
+}
+
+export interface ReconSettings {
+  sources: ReconSource[];
+  cache?: ReconCache;
+}
+
+/** A knowledge base document (content only from GET /api/knowledge/docs/{id}). */
+export interface KnowledgeDoc {
+  id: number;
+  title: string;
+  source: string;
+  tags: string[];
+  content?: string;
+  enabled: boolean;
+  bytes: number;
+  chunks: number;
+  /** Chunks with a vector of the configured embedding model. */
+  embedded: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Embedding endpoint settings and background embedding status. The API key is never returned. */
+export interface KnowledgeEmbedding {
+  base_url: string;
+  model: string;
+  key_set: boolean;
+  enabled: boolean;
+  running: boolean;
+  last_error?: string;
+  last_run?: string;
+  chunks?: number;
+  embedded?: number;
+}
+
+export interface KnowledgeHit {
+  chunk_id: number;
+  doc_id: number;
+  title: string;
+  source?: string;
+  tags?: string[];
+  seq: number;
+  heading?: string;
+  content: string;
+  match: "keyword" | "semantic" | "both";
+}
+
+export interface KnowledgeSearchResult {
+  query: string;
+  mode: "keyword" | "hybrid";
+  hits: KnowledgeHit[];
+  note?: string;
+}
+
+export interface KnowledgeDocInput {
+  title: string;
+  source: string;
+  tags: string[];
+  content?: string;
+  enabled?: boolean;
+}
+
 export interface Settings {
   completion_review_seconds?: number;
   completion_review_turns?: number;
@@ -1175,6 +1261,12 @@ export interface LLMProfile {
   // Custom session header name: when non-empty every request sends this HTTP header with the current conversation/intent session id as value.
   // "" = not sent. For gateways that do prompt caching/sticky routing by a session-id header.
   session_header_key?: string;
+  // Optional sampling parameters. null/absent = not sent, the endpoint default applies.
+  // temperature 0..2 (Anthropic 0..1) | top_p 0..1 | top_k >= 1, sent only when set
+  // (Anthropic and OpenAI-compatible local gateways; never for openai-responses).
+  temperature?: number | null;
+  top_p?: number | null;
+  top_k?: number | null;
   // Retry overrides of this profile (connect/empty response/same-provider safe window). Empty/all 0 = follow the global policy.
   retry?: LLMRetryOverride;
 }

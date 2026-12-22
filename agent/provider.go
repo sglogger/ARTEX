@@ -74,6 +74,16 @@ type Config struct {
 	// Empty = not sent. The value is attached to the request context by transcript.WithSessionID and read and filled in by the RoundTripper,
 	// so the same shared provider can send different header values per conversation.
 	SessionHeaderKey string
+	// Temperature, TopP and TopK are the profile's sampling parameters, each nil
+	// when unset so the field is omitted and the endpoint's own default applies
+	// (historical behaviour). They map to the same-named fields on llm.Config and
+	// are applied to every request built from this profile. Temperature and TopP
+	// go to all formats; TopK is sent only when set (Anthropic + OpenAI-compatible
+	// local gateways accept it; the real OpenAI Chat/Responses APIs reject it, and
+	// the Responses format never sends it). See llm.Config for details.
+	Temperature *float64
+	TopP        *float64
+	TopK        *int
 	// Retry holds this configuration's resolved retry parameters (profile override → global policy → built-in defaults, resolved
 	// on the server side). See RetryConfig for the meaning of the three layers; the zero value = fully use the built-in defaults.
 	Retry RetryConfig
@@ -288,6 +298,10 @@ func (c Config) newProvider(client *http.Client, limiter *RequestLimiter) (llm.P
 	// Field name choice for the output limit (empty = max_tokens). The limit's "value" isn't here: it travels each round with
 	// agentcore.Options.MaxTokens; the provider only decides which key to put it in.
 	lc.MaxTokensField = c.MaxTokensField
+	// Sampling parameters: nil = field omitted (endpoint default), so an untouched profile is unchanged.
+	lc.Temperature = c.Temperature
+	lc.TopP = c.TopP
+	lc.TopK = c.TopK
 	// Retry parameters have the same semantics as the SDK (attempts 0 = default/negative = off, interval 0 = exponential backoff/>0 = fixed), passed through as is.
 	lc.MaxRetries = c.Retry.ConnectAttempts
 	lc.RetryInterval = c.Retry.ConnectInterval

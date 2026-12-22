@@ -232,6 +232,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// Finding IM notification delivery engine. Parallel to but independent of the Scheduler: notifications need real-time latency (3s)
 		// unlike the trigger business cadence, and their failures don't affect each other; a stuck notification shouldn't affect agent triggers.
 		go newNotifier(s).Run(s.ctx)
+		go s.runKnowledgeEmbedder(s.ctx) // fills in knowledge base vectors when an embedding model is configured
 		// Fill the tool cache for any enabled MCP that has none yet (notably the
 		// seeded browser MCP on first run). Async so it never blocks startup.
 		go s.discoverEmptyMCPsOnStartup()

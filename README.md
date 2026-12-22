@@ -29,6 +29,8 @@ Issues for this fork are welcome. Some updates may turn out to be regressions; p
 - Version pill in the top bar that opens the embedded changelog.
 - Dependencies with known vulnerabilities updated (Next.js 16.4.5, `puppeteer-core` 25 for the `api-recon` skill, `klauspost/compress` 1.18.7).
 - [Vulnerability intelligence](#vulnerability-intelligence-and-research-agent): agents look up known CVEs for detected versions in NVD, OSV, Wordfence and WPScan, with CISA / ENISA EU / VulnCheck KEV status and EPSS; every source can be switched off, and answers are cached locally.
+- [Passive recon and FlareSolverr](#passive-recon-and-flaresolverr): subdomains from certificate transparency (crt.sh) and Shodan, exposed services per IP from Shodan and Censys, without touching the target; an optional FlareSolverr service fetches in-scope pages behind bot-protection challenges.
+- [Knowledge base](#knowledge-base): upload your own methodology notes, checklists and playbooks; agents search them with keyword search and, with an embedding model configured, semantic search.
 - Researcher agent with web search that main agent and planner can ask research questions, answering with cited sources.
 - [Pentest toolset](#pentest-toolset) in the Docker image (nikto, wpscan, nuclei, ffuf, sqlmap, testssl.sh and more, plus SecLists) with a skill that tells the agents how to route each tool through the recording proxy.
 - [Projects](#projects-engagements): bundle tasks, chats and findings per engagement, switch the active project in the sidebar, and keep agents inside their project.
@@ -41,6 +43,13 @@ Issues for this fork are welcome. Some updates may turn out to be regressions; p
 - [jiwoochris/artex-global](https://github.com/jiwoochris/artex-global): resolving drifted tool names to the canonical tool; first-run setup token, session invalidation on password change, login throttling and CORS allowlist; report retry, live transcript while SSE is down and the medium-width task list layout; the defense and detection pack under [`detections/`](detections/).
 - [neouks/series](https://github.com/neouks/series): a paused task no longer spends its timeout.
 - [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX): the model approval judge fails closed; the LLM rate limit counts every HTTP attempt, including retries; Go 1.26.10; command interception also matches the decoded string values of a tool input (not only the raw JSON), so dangerous commands can't hide behind JSON-escaped newlines, tabs or quotes; task archiving skips Unix sockets and other non-regular files instead of failing the whole package; `go-mitmproxy` 1.9.5 fixes a nil-pointer panic on a failed upstream SOCKS5 handshake.
+
+**Ideas from [cybersecua/CyberStrikeAI](https://github.com/cybersecua/CyberStrikeAI)** (an independent AI pentest platform written in Go, not an ARTEX derivative; features re-implemented for this code base):
+
+- Per-profile sampling: each LLM profile can set temperature, top_p and top_k (System → LLM). Empty fields are not sent, so existing profiles behave as before. top_k is meant for Anthropic and OpenAI-compatible local gateways such as Ollama or vLLM.
+- Passive recon tools (`recon_subdomains`, `recon_host`) on crt.sh, Shodan and Censys, and `flaresolverr_fetch` for pages behind bot-protection challenges, with its own optional Docker Compose service. See [Passive recon and FlareSolverr](#passive-recon-and-flaresolverr).
+- A knowledge base for the team's own documents with hybrid keyword and semantic search (`knowledge_search`, `knowledge_read`), without a vector database extension. See [Knowledge base](#knowledge-base).
+- Methodology skills per vulnerability class and infrastructure area for the Auto, Pentest and Worker agents: SQL injection, XSS, command injection, other injections (SSTI, NoSQL, LDAP, XPath, CRLF), SSRF, XXE, deserialization, file upload, access control (IDOR/BOLA), CSRF, business logic, API security, network services, Active Directory, cloud exposure and container exposure. Written for ARTEX: tools from the image routed through the recording proxy, read-only proofs, and clear limits on what an agent may do with what it finds.
 
 ## Screenshots
 
@@ -149,6 +158,42 @@ Sources are switched on and off one by one under **System settings → Vulnerabi
 Everything is cached locally under `data/vulnintel/`: downloaded feeds and every lookup answer (CPE resolution for 7 days, other answers for 24 hours), so restarts don't repeat rate-limited NVD queries. When a source is unreachable, the last cached answer is used and its status is `stale`; entries older than 30 days are removed. The settings card shows the cache size and can clear it; the **Test** button always asks the source itself.
 
 Lookups go through the web search egress proxy when one is set, never through the traffic recording proxy. The Researcher agent is created once on startup with web search enabled; its prompt, tools and run budget can be changed under **System → Agents**.
+
+## Passive recon and FlareSolverr
+
+Agents can collect reconnaissance data from third parties before they send a single packet to the target:
+
+| Tool | Answers | Default agents |
+| --- | --- | --- |
+| `recon_subdomains` | Host names under a domain from certificate transparency (crt.sh) and Shodan DNS data, with the sources that know each name, wildcard certificate names and the DNS records Shodan saw. | Main, Planner, Worker, Pentest, Auto, Researcher |
+| `recon_host` | For up to 10 public IPs: open ports, banners, products and versions, TLS names, hosting organisation and CVE tags from Shodan and Censys, merged per port. CVE tags are unverified leads; detected versions go to `vuln_lookup`. | same |
+| `flaresolverr_fetch` | Loads an in-scope page behind a bot-protection challenge (Cloudflare and similar) in FlareSolverr's browser and returns the HTML, the cookies (such as `cf_clearance`) and the browser's user agent, so the agent can continue with curl through the recording proxy. | Worker, Pentest, Auto |
+
+Sources are set up under **System settings → Recon sources**, where each one can be switched off and tested:
+
+| Source | Credential | Notes |
+| --- | --- | --- |
+| crt.sh | none | Free and slow; the client keeps to 5 requests per minute and retries on overload (502/503/504). |
+| Shodan | API key | IP lookups cost no credits. Domain lookups cost one query credit per page and need a membership or paid API plan. |
+| Censys | Personal access token, optionally `token:organization-id` | Censys Platform API. Free accounts can use host lookups (one credit each, 100 credits a month); paid accounts add their organization id. The legacy Search v2 API is not supported. |
+| FlareSolverr | Service URL, e.g. `http://flaresolverr:8191` | Self-hosted. With Docker Compose: `docker compose --profile flaresolverr up -d`. The port is not published, because FlareSolverr has no authentication. |
+
+Lookups go through the web search egress proxy when one is set, never through the recording proxy, and answers are cached under `data/recon/` for 24 hours; an unreachable source falls back to its cached answer (status `stale`). Results report per-source status and `complete`, as the vulnerability tools do.
+
+`flaresolverr_fetch` refuses URLs that the global or task block rules match or that fall outside the task's allowlist; if the rules can't be loaded, it refuses the fetch. FlareSolverr's browser reaches the target through the global egress proxy, so the clearance cookie is bound to the same exit IP as the rest of the traffic (proxy credentials are passed through a short-lived FlareSolverr session). The fetch itself is not recorded by the traffic proxy, and FlareSolverr reports no real status code or response headers. Captcha challenges are not solved.
+
+## Knowledge base
+
+Under **System → Knowledge** you keep documents the agents should know: methodology notes, checklists, playbooks, a client's rules of engagement, lessons learned. Add them as Markdown or plain text (paste or import a `.md`/`.txt` file, up to 2 MB each), tag them, and switch single documents off without deleting them. ARTEX ships no documents of its own.
+
+| Tool | Does | Default agents |
+| --- | --- | --- |
+| `knowledge_search` | Returns the best-matching sections for a query, optionally limited to documents with given tags. Each hit says whether it matched by keyword, by meaning or both. | Main, Planner, Worker, Pentest, Auto, Researcher |
+| `knowledge_read` | Reads consecutive sections of one document, for the context around a hit. | same |
+
+Documents are split at their headings into sections of roughly 1,200 characters; code blocks are kept whole, and every section remembers its heading path. Keyword search uses PostgreSQL full-text search and understands `"phrases"`, `OR` and `-exclusions`. Semantic search is optional: enter an OpenAI-compatible embeddings endpoint (OpenAI, Ollama, vLLM, LiteLLM, LM Studio) with its model, for example `http://ollama:11434/v1` and `nomic-embed-text`. Sections are then embedded in the background, the vectors are stored in PostgreSQL and compared in memory (no pgvector needed), and both rankings are merged by reciprocal rank fusion. If the endpoint fails, search falls back to keywords and says so. Changing the model or endpoint re-embeds everything automatically; **Re-embed all** forces it.
+
+Document text is sent to the embeddings endpoint, so use a local model for confidential material. The endpoint is called directly, without a proxy. API: `GET /api/knowledge`, `POST /api/knowledge/docs`, `GET`/`PUT`/`DELETE /api/knowledge/docs/{id}`, `POST /api/knowledge/search`, `POST /api/knowledge/reembed`, `GET`/`PUT /api/settings/knowledge`, `POST /api/settings/knowledge/test`.
 
 ## Pentest toolset
 

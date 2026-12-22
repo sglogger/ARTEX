@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
 import type { Settings } from "@/lib/types";
 
+import { ReconCard } from "./_components/recon-card";
 import { UpdateCard } from "./_components/update-card";
 import { VulnIntelCard } from "./_components/vuln-intel-card";
 
@@ -650,6 +651,8 @@ export default function SystemSettingsPage() {
         </Card>
 
         <VulnIntelCard />
+
+        <ReconCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
           <CardHeader>

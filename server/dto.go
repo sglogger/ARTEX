@@ -692,6 +692,11 @@ type LLMProfileDTO struct {
 	// Custom session header name: when non-empty every request carries this HTTP header, valued with the current conversation/intent session id.
 	// '' = not sent. For gateways that do prompt caching/sticky routing by a session-id header.
 	SessionHeaderKey string `json:"session_header_key"`
+	// Optional sampling parameters; null = not sent, the endpoint default applies. top_k is sent only when set
+	// (Anthropic and OpenAI-compatible local gateways); openai-responses never sends it.
+	Temperature *float64 `json:"temperature"`
+	TopP        *float64 `json:"top_p"`
+	TopK        *int     `json:"top_k"`
 	// This profile's retry overrides (connect/empty response/same-provider safe window). For each attempts:
 	// 0 = inherit the global policy | -1 = disable that retry layer | >0 = count; interval_ms: 0 = default exponential backoff |
 	// >0 = use that fixed interval in milliseconds. All 0 = fully follow the global policy, i.e. the historical behaviour.
@@ -719,6 +724,9 @@ func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 		MaxTokens:        p.MaxTokens,
 		MaxTokensField:   p.MaxTokensField,
 		SessionHeaderKey: p.SessionHeaderKey,
+		Temperature:      p.Temperature,
+		TopP:             p.TopP,
+		TopK:             p.TopK,
 		Retry:            p.Retry,
 	}
 }

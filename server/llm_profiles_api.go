@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -55,6 +56,10 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	if p.Format != "openai" || p.MaxTokensField != llm.MaxTokensFieldCompletion {
 		p.MaxTokensField = ""
 	}
+	if err := normalizeSampling(&p); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	id, err := pg.SaveProfile(&p)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -69,6 +74,32 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	// engine's provider has to be rebuilt either way.
 	s.reapplyActiveProfile()
 	writeJSON(w, 200, map[string]any{"id": id})
+}
+
+// normalizeSampling checks a profile's optional sampling parameters before they
+// reach the database. nil stays nil (field not sent, endpoint default). Values
+// out of range are rejected with a readable message instead of surfacing as the
+// DB CHECK's 500. Anthropic caps temperature at 1. TopK is cleared for
+// openai-responses, which never sends it, so the stored profile doesn't suggest
+// otherwise.
+func normalizeSampling(p *db.LLMProfile) error {
+	maxTemp := 2.0
+	if p.Format == string(llm.FormatAnthropic) {
+		maxTemp = 1.0
+	}
+	if t := p.Temperature; t != nil && (*t < 0 || *t > maxTemp) {
+		return fmt.Errorf("temperature must be between 0 and %g for format %q", maxTemp, p.Format)
+	}
+	if v := p.TopP; v != nil && (*v < 0 || *v > 1) {
+		return errors.New("top_p must be between 0 and 1")
+	}
+	if k := p.TopK; k != nil && *k < 1 {
+		return errors.New("top_k must be at least 1")
+	}
+	if p.Format == string(llm.FormatOpenAIResponses) {
+		p.TopK = nil
+	}
+	return nil
 }
 
 func (s *Server) pgDeleteProfile(w http.ResponseWriter, r *http.Request) {

@@ -39,6 +39,15 @@ import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_componen
 const NONE = "none";
 const fromStore = (v?: string) => (v ? v : NONE);
 const toStore = (v: string) => (v === NONE ? "" : v);
+// Optional numeric field: an empty input means "not sent" (null); 0 is a real value and is kept.
+const numToInput = (v?: number | null) => (v == null ? "" : String(v));
+const inputToNum = (s: string, integer = false): number | null => {
+  const t = s.trim();
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n)) return null;
+  return integer ? Math.trunc(n) : n;
+};
 const THINKING_TYPES: { value: string; label: string }[] = [
   { value: NONE, label: "Don't send (default)" },
   { value: "disabled", label: "Disabled" },
@@ -328,6 +337,10 @@ function ProfileSheet({
   const [maxTokens, setMaxTokens] = React.useState("0"); // per-reply output limit; 0 = not sent
   const [maxTokensField, setMaxTokensField] = React.useState(NONE); // which field name carries the limit; NONE = max_tokens
   const [sessionHeaderKey, setSessionHeaderKey] = React.useState(""); // custom session header name; empty = not sent
+  // Sampling parameters; empty = not sent (endpoint default). Kept as strings so an empty input stays distinct from 0.
+  const [temperature, setTemperature] = React.useState("");
+  const [topP, setTopP] = React.useState("");
+  const [topK, setTopK] = React.useState("");
   const [retry, setRetry] = React.useState<LLMRetryOverride>(ZERO_OVERRIDE); // this profile's retry overrides; all 0 = follow global
   const [testing, setTesting] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -355,6 +368,9 @@ function ProfileSheet({
     setMaxTokens(String(profile?.max_tokens ?? 0));
     setMaxTokensField(fromStore(profile?.max_tokens_field));
     setSessionHeaderKey(profile?.session_header_key ?? "");
+    setTemperature(numToInput(profile?.temperature));
+    setTopP(numToInput(profile?.top_p));
+    setTopK(numToInput(profile?.top_k));
     setRetry(profile?.retry ?? ZERO_OVERRIDE);
     setApiKey("");
     setKeyHint(profile?.api_key_hint ?? "");
@@ -444,6 +460,10 @@ function ProfileSheet({
         // the backend normalizes the same way again, this just keeps the UI from sending contradictory values.
         max_tokens_field: format === "openai" ? toStore(maxTokensField) : "",
         session_header_key: sessionHeaderKey.trim(),
+        temperature: inputToNum(temperature),
+        top_p: inputToNum(topP),
+        // The Responses API has no top_k; the backend clears it too, this just keeps the UI consistent.
+        top_k: format === "openai-responses" ? null : inputToNum(topK, true),
         retry,
       });
       if (isNew) toast.success(`Created: ${name.trim()} (click "Set active" on the card to enable it)`);
@@ -716,6 +736,82 @@ function ProfileSheet({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 rounded-lg border p-3">
+            <div className="grid gap-0.5">
+              <Label className="text-sm">Sampling</Label>
+              <p className="text-muted-foreground text-xs">
+                Optional, applied to every request from this profile. Leave a field empty to not send it, so the endpoint&apos;s default applies.
+                Useful mainly for local models (Ollama, vLLM), where a lower temperature keeps tool calls steadier. Change either temperature or
+                top_p, not both.
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t pt-3">
+              <div className="grid gap-0.5">
+                <Label htmlFor="p-temperature" className="text-sm">
+                  Temperature
+                </Label>
+                <p className="text-muted-foreground text-xs">
+                  {format === "anthropic" ? "0 to 1." : "0 to 2."} 0 is a valid value (most deterministic) and is sent.
+                </p>
+              </div>
+              <Input
+                id="p-temperature"
+                type="number"
+                min={0}
+                max={format === "anthropic" ? 1 : 2}
+                step={0.05}
+                className="w-28 shrink-0"
+                value={temperature}
+                onChange={(e) => setTemperature(e.target.value)}
+                placeholder="default"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t pt-3">
+              <div className="grid gap-0.5">
+                <Label htmlFor="p-top-p" className="text-sm">
+                  Top P
+                </Label>
+                <p className="text-muted-foreground text-xs">0 to 1. Nucleus sampling cut-off.</p>
+              </div>
+              <Input
+                id="p-top-p"
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                className="w-28 shrink-0"
+                value={topP}
+                onChange={(e) => setTopP(e.target.value)}
+                placeholder="default"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t pt-3">
+              <div className="grid gap-0.5">
+                <Label htmlFor="p-top-k" className="text-sm">
+                  Top K
+                </Label>
+                <p className="text-muted-foreground text-xs">
+                  {format === "openai-responses"
+                    ? "Not supported by the Responses API; never sent."
+                    : format === "openai"
+                      ? "1 or more. For OpenAI-compatible local gateways (Ollama, vLLM, LiteLLM); leave empty for the real OpenAI API, which rejects it."
+                      : "1 or more."}
+                </p>
+              </div>
+              <Input
+                id="p-top-k"
+                type="number"
+                min={1}
+                step={1}
+                className="w-28 shrink-0"
+                value={format === "openai-responses" ? "" : topK}
+                onChange={(e) => setTopK(e.target.value)}
+                disabled={format === "openai-responses"}
+                placeholder="default"
+              />
             </div>
           </div>
 

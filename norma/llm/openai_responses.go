@@ -33,6 +33,7 @@ type orReq struct {
 	MaxOutputTokens int           `json:"max_output_tokens,omitempty"`
 	Reasoning       *orReasoning  `json:"reasoning,omitempty"`
 	Temperature     *float64      `json:"temperature,omitempty"`
+	TopP            *float64      `json:"top_p,omitempty"`
 	Stream          bool          `json:"stream"`
 	Store           bool          `json:"store"`
 }
@@ -62,12 +63,17 @@ type orTool struct {
 }
 
 func (p *openaiResponsesProvider) buildBody(req CompletionRequest, stream bool) ([]byte, error) {
+	temp := req.Temperature
+	if temp == nil {
+		temp = p.cfg.Temperature
+	}
 	body := orReq{
 		Model:           p.cfg.Model,
 		Instructions:    joinSystem(req.System),
 		Input:           toResponsesInput(req.Messages),
 		MaxOutputTokens: req.MaxTokens,
-		Temperature:     req.Temperature,
+		Temperature:     temp,
+		TopP:            p.cfg.TopP,
 		Stream:          stream,
 		Store:           false, // stateless: full history sent each call
 	}
