@@ -4,6 +4,8 @@ Notable changes to this project are recorded in this file. The format follows [K
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
 **Upgrade notes:** the new skills are files in `skills/`. The one-click update in the UI replaces only the binary, so copy the new `skills/*-testing` directories from the release archive into your `skills/` directory (Git installs get them with `git pull` or `update.sh`; Docker Compose mounts `./skills`, so update that directory on the host). On first start they are made visible to the Auto, Pentest and Worker agents unless you changed that binding before. The `temperature`, `top_p` and `top_k` columns are added to `llm_profiles` on first start; they stay empty, so existing profiles send the same requests as before. The `knowledge_docs` and `knowledge_chunks` tables are created on first start, and the recon and knowledge tools are bound to their default agents once; FlareSolverr is optional and only runs when you start the `flaresolverr` Compose profile.
 
 ### Added
